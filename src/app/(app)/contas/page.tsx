@@ -18,6 +18,12 @@ export default async function ContasDoMes({ searchParams }: PageProps<"/contas">
     .eq("competencia", competenciaParaData(mes))
     .returns<LancamentoView[]>();
 
+  // Categorias já usadas, para sugerir no gasto avulso
+  const { data: cats } = await supabase.from("contas").select("categoria");
+  const categorias = [...new Set((cats ?? []).map((c) => c.categoria as string))].sort((a, b) =>
+    a.localeCompare(b, "pt-BR"),
+  );
+
   // Ordena pelo vencimento do mês (o alterado, se houver); sem data, no fim
   const venc = (l: LancamentoView) =>
     vencimentoEfetivo(l.competencia, l.vencimento, l.contas.dia_vencimento) ?? "9999";
@@ -54,7 +60,7 @@ export default async function ContasDoMes({ searchParams }: PageProps<"/contas">
       </div>
 
       {/* key por mês: zera o estado (mensagens, formulário aberto) ao trocar de mês */}
-      <AcoesMes key={`acoes-${mes}`} mes={mes} />
+      <AcoesMes key={`acoes-${mes}`} mes={mes} categorias={categorias} />
 
       {lancamentos.length === 0 && !error ? (
         <p className="text-sm text-muted">

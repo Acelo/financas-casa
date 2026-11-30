@@ -224,3 +224,67 @@ export async function adicionarAvulso(
   refresh();
   return { ok: "Adicionado." };
 }
+
+// Cartão novo: vira conta recorrente da categoria "Cartão", com valor
+// variável (todo mês lembra de conferir a fatura), e já entra neste mês.
+export async function adicionarCartao(
+  _prev: Resultado,
+  formData: FormData,
+): Promise<Resultado> {
+  const mes = String(formData.get("mes") ?? "");
+  let nome = String(formData.get("nome") ?? "").trim().replace(/\s+/g, " ");
+  const diaTexto = String(formData.get("dia_vencimento") ?? "").trim();
+  const dia = diaTexto ? Number(diaTexto) : null;
+  const valorTexto = String(formData.get("valor") ?? "").trim();
+  const valor = valorTexto ? lerValor(valorTexto) : null;
+
+  if (!nome) return { erro: "Informe o nome do cartão." };
+  if (!/^cart[aã]o\b/i.test(nome)) nome = `Cartão ${nome}`;
+  if (dia !== null && (!Number.isInteger(dia) || dia < 1 || dia > 31)) {
+    return { erro: "Dia de vencimento inválido (1 a 31)." };
+  }
+  if (valor !== null && Number.isNaN(valor)) return { erro: "Valor inválido." };
+
+  const supabase = await createClient();
+  const competencia = competenciaParaData(mes);
+
+  const { data: conta, error } = await supabase
+    .from("contas")
+    .insert({
+      nome,
+      categoria: "Cartão",
+      tipo_valor: "variavel",
+      dia_vencimento: dia,
+      forma_pagamento: "Fatura",
+      gera_lancamento: true,
+      recorrente: true,
+      ativo: true,
+    })
+    .select("id")
+    .single();
+  if (error) {
+    return {
+      erro: error.code === "23505" ? `Já existe uma conta chamada "${nome}".` : error.message,
+    };
+  }
+
+  const { error: e2 } = await supabase.from("conta_valores").insert({
+    conta_id: conta.id,
+    valor: valor ?? 0,
+    vigente_desde: competencia,
+  });
+  if (e2) return { erro: e2.message };
+
+  // Sem valor informado: entra zerado e com o lembrete de conferir a fatura
+  const { error: e3 } = await supabase.from("lancamentos").insert({
+    conta_id: conta.id,
+    competencia,
+    valor_previsto: valor ?? 0,
+    status: "pendente",
+    valor_conferido: valor !== null,
+  });
+  if (e3) return { erro: e3.message };
+
+  refresh();
+  return { ok: `${nome} cadastrado. Ele aparece todo mês em Contas do mês.` };
+}
