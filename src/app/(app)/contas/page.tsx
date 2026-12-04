@@ -65,7 +65,7 @@ export default async function ContasDoMes({ searchParams }: PageProps<"/contas">
       {lancamentos.length === 0 && !error ? (
         <p className="text-sm text-muted">
           Nenhuma conta lançada neste mês. Use &quot;Gerar contas do mês&quot; para
-          trazer as contas recorrentes.
+          trazer as contas que estavam no mês anterior.
         </p>
       ) : (
         <ListaLancamentos key={`lista-${mes}`} lancamentos={lancamentos} />
