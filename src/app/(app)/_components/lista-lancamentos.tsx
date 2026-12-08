@@ -17,6 +17,10 @@ export function ListaLancamentos({ lancamentos }: { lancamentos: LancamentoView[
   const selecionados = [...marcados].filter((id) => ids.has(id));
   const todos = selecionados.length === lancamentos.length && lancamentos.length > 0;
   const grupos = agrupar(lancamentos);
+  // Soma do que está marcado: o pago quando já foi pago, senão o previsto
+  const totalSelecionado = lancamentos
+    .filter((l) => selecionados.includes(l.id))
+    .reduce((soma, l) => soma + Number(l.valor_pago ?? l.valor_previsto), 0);
 
   function alternar(id: string) {
     setMarcados((atual) => {
@@ -43,7 +47,7 @@ export function ListaLancamentos({ lancamentos }: { lancamentos: LancamentoView[
   }
 
   return (
-    <div className="space-y-3">
+    <div className={`space-y-3 ${selecionando ? "pb-16" : ""}`}>
       <div className="flex min-h-9 flex-wrap items-center gap-2">
         {selecionando ? (
           <>
@@ -136,6 +140,19 @@ export function ListaLancamentos({ lancamentos }: { lancamentos: LancamentoView[
           </section>
         );
       })}
+
+      {/* Total do que está marcado, no canto inferior direito (no celular, acima da barra de abas) */}
+      {selecionando && selecionados.length > 0 && (
+        <div
+          role="status"
+          className="fixed right-4 z-20 rounded-2xl vidro-barra px-4 py-2.5 text-right shadow-lg bottom-[calc(max(env(safe-area-inset-bottom),12px)+80px)] sm:right-6 sm:bottom-6"
+        >
+          <p className="text-xs text-muted">
+            {selecionados.length} selecionada{selecionados.length > 1 ? "s" : ""}
+          </p>
+          <p className="text-lg font-semibold tabular-nums text-accent">{formatBRL(totalSelecionado)}</p>
+        </div>
+      )}
     </div>
   );
 }
